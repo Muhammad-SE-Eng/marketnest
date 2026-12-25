@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  name      String
+  email     String     @unique
+  hash      String
+  admin     Boolean    @default(false)
+  disabled  Boolean    @default(false)
+  demo      Boolean    @default(false)
+  shop      Shop?
+  purchases Purchase[]
+  addresses Address[]
+  reviews   Review[]
+}
+
+model Address {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+  line   String
+
+  @@unique([userId, line])
+}
+
+enum Approval {
+  Pending
+  Approved
+  Suspended
+}
+
+model Shop {
+  id         String     @id @default(cuid())
+  name       String     @unique
+  ownerId    String     @unique
+  owner      User       @relation(fields: [ownerId], references: [id])
+  status     Approval   @default(Pending)
+  commission Int        @default(10)
+  products   Product[]
+  shipments  Shipment[]
+  coupons    Coupon[]
+}
+
+model Coupon {
+  code    String  @id
+  shopId  String
+  shop    Shop    @relation(fields: [shopId], references: [id])
+  percent Int
+  active  Boolean @default(true)
+}
+
+model Product {
+  id          String    @id @default(cuid())
+  shopId      String
+  shop        Shop      @relation(fields: [shopId], references: [id])
+  title       String
+  description String
+  category    String
+  image       String
+  price       Int
+  original    Int?
+  visible     Boolean   @default(true)
+  variants    Variant[]
+  reviews     Review[]
+  created     DateTime  @default(now())
+
+  @@index([shopId, visible])
+  @@index([category, visible])
+}
+
+model Variant {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  label     String
+  stock     Int
+  lines     Line[]
+
+  @@unique([productId, label])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  rating    Int
+  body      String
+  created   DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+enum Payment {
+  Pending
+  Paid
+  Cancelled
+  Practice
+}
+
+model Purchase {
+  id        String     @id @default(cuid())
+  key       String     @unique
+  buyerId   String
+  buyer     User       @relation(fields: [buyerId], references: [id])
+  payment   Payment
+  address   String
+  total     Int
+  created   DateTime   @default(now())
+  shipments Shipment[]
+
+  @@index([buyerId, created])
+}
+
+enum Fulfillment {
+  Placed
+  Processing
+  Shipped
+  Delivered
+}
+
+model Shipment {
+  id         String      @id @default(cuid())
+  purchaseId String
+  purchase   Purchase    @relation(fields: [purchaseId], references: [id])
+  shopId     String
+  shop       Shop        @relation(fields: [shopId], references: [id])
+  status     Fulfillment @default(Placed)
+  amount     Int
+  fee        Int
+  lines      Line[]
+
+  @@unique([purchaseId, shopId])
+  @@index([shopId, status])
+}
+
+model Line {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id])
+  variantId  String
+  variant    Variant  @relation(fields: [variantId], references: [id])
+  qty        Int
+  price      Int
+  title      String
+  image      String
+
+  @@index([shipmentId])
+}
+
+model Bucket {
+  key    String   @id
+  count  Int
+  expiry DateTime
+}
