@@ -1,24 +1,40 @@
 # MarketNest
 
-A multi-vendor shopping app where one bag can hold products from several stores. The buyer places a single order. Each seller receives a separate shipment with its own fulfillment status, discount and commission.
+[**Shop the live marketplace**](https://marketnest-cyan.vercel.app/) · [Buyer orders](https://marketnest-cyan.vercel.app/#orders/demo) · [Seller center](https://marketnest-cyan.vercel.app/#seller/demo) · [Admin dashboard](https://marketnest-cyan.vercel.app/#admin/demo)
 
-![MarketNest storefront](screenshots/storefront.png)
+MarketNest lets buyers check out across multiple stores in one order. Each seller receives a separate shipment, tracks its progress and sees how discounts and commissions affect earnings.
 
-[Mobile storefront](screenshots/mobile.png) · [Photography credits](PHOTOS.md)
+[![MarketNest storefront with category navigation and daily deals](screenshots/storefront.png)](https://marketnest-cyan.vercel.app/)
 
-## A quick tour
+## Explore the three roles
 
-Open **Try demo** on the storefront. Three read-only views use sample records and require no account.
+The public dashboards use read-only sample data. No sign-in is required. Select a screenshot to open its live demo.
 
-| View | URL suffix | What to explore |
+| Buyer | Seller | Administrator |
 | --- | --- | --- |
-| Buyer | `/#orders/demo` | Orders and shipment details |
-| Seller | `/#seller/demo` | Sales, inventory, fulfillment, coupons and CSV export |
-| Administrator | `/#admin/demo` | Shops, commissions, accounts, listings and sales |
+| [![Purchase history and delivery progress](screenshots/orders.png)](https://marketnest-cyan.vercel.app/#orders/demo) | [![Cedar and Co sales and earnings](screenshots/seller.png)](https://marketnest-cyan.vercel.app/#seller/demo) | [![Marketplace sales and commission report](screenshots/admin.png)](https://marketnest-cyan.vercel.app/#admin/demo) |
+| Follow shipments by store and check order totals. | Inspect inventory, coupons and store earnings. | Review stores, customers and marketplace commissions. |
+
+[View the mobile storefront](screenshots/mobile.png) · [Photography credits](PHOTOS.md)
+
+## How checkout works
+
+1. The server looks up current prices and groups the items by store. A seller coupon applies only to that store’s subtotal.
+2. PostgreSQL reserves each variant in a serializable transaction. If any item runs out, the entire order rolls back.
+3. Each shipment records its own total and commission. Sellers can update fulfillment independently, and buyers can review products after delivery.
 
 For an interactive walkthrough, create a buyer account and add the Marigold lounge chair and Studio wireless headphones. Enter **CEDAR10** at checkout. The discount applies only to Cedar & Co. Use a fictional address and choose **Practice order**. Check My orders to see the split by store.
 
 Practice orders persist and reduce inventory. No money moves. The initial migration set includes 24 products in eight categories. Sample shops have no usable login credentials.
+
+## Architecture
+
+Next.js App Router, React, TypeScript, Tailwind CSS and Recharts power the interface. Auth.js (NextAuth credentials) handles sessions. The API checks current roles and store ownership against PostgreSQL through Prisma.
+
+- `src/lib/orders.ts` recalculates prices in integer cents, reserves stock and creates the order in a serializable transaction. A unique checkout key protects against duplicate submission.
+- `src/lib/data.ts` scopes dashboards and selects the public catalog. The first release reads up to 300 listings, 100 buyer orders and 250 recent shipments. Reports reflect those shipments.
+- `src/app/api/store` handles catalog, account and fulfillment operations. The bag and wishlist stay in browser storage on the device.
+- `prisma/migrations` contains the schema and sample catalog. Apply migrations once per database with Prisma Migrate.
 
 ## Deploy from a browser
 
@@ -52,16 +68,7 @@ UPDATE "User" SET admin = true WHERE id = 'replace-with-confirmed-id' AND demo =
 
 Refresh the app. In a separate browser profile, register a seller and choose **Sell on MarketNest**. Approve the application in Administration with the first account. Refresh Seller center to list a product. Use a second buyer account to order it and follow the shipment through delivery. Buyers can review delivered purchases.
 
-## Architecture
-
-Next.js App Router, React, TypeScript, Tailwind CSS and Recharts power the interface. Auth.js (NextAuth credentials) handles sessions. The API checks current roles and store ownership against PostgreSQL through Prisma.
-
-- `src/lib/orders.ts` recalculates prices in integer cents, reserves stock and creates the order in a serializable transaction. A unique checkout key protects against duplicate submission.
-- `src/lib/data.ts` scopes dashboards and selects the public catalog. The first release reads up to 300 listings, 100 buyer orders and 250 recent shipments. Reports reflect those shipments.
-- `src/app/api/store` handles catalog, account and fulfillment operations. The bag and wishlist stay in browser storage on the device.
-- `prisma/migrations` contains the schema and sample catalog. Apply migrations once per database with Prisma Migrate.
-
-### Optional services
+## Optional services
 
 Stripe Checkout uses test keys only. Configure STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET. Subscribe the test endpoint `https://your-domain/api/webhook` to `checkout.session.completed` and `checkout.session.expired`. A cancelled checkout holds stock until the expiry event arrives. Check webhook delivery if a reservation stays pending.
 
